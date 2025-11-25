@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+
+{% block title %}Staff Dashboard - MicroFix{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1>Staff Dashboard</h1>
+        <a href="{{ url_for('staff_logout') }}" class="btn btn-danger">Logout</a>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="row g-4 mb-4">
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0" style="border-left: 4px solid #0d6efd;">
+                <div class="card-body">
+                    <p class="text-muted mb-1 small">Total Issues</p>
+                    <h3 class="fw-bold">{{ stats.total }}</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0" style="border-left: 4px solid #ffc107;">
+                <div class="card-body">
+                    <p class="text-muted mb-1 small">Pending</p>
+                    <h3 class="fw-bold">{{ stats.pending }}</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0" style="border-left: 4px solid #fd7e14;">
+                <div class="card-body">
+                    <p class="text-muted mb-1 small">In Progress</p>
+                    <h3 class="fw-bold">{{ stats.in_progress }}</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0" style="border-left: 4px solid #198754;">
+                <div class="card-body">
+                    <p class="text-muted mb-1 small">Resolved</p>
+                    <h3 class="fw-bold">{{ stats.resolved }}</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <input type="text" id="searchInput" class="form-control" placeholder="Search issues..." onkeyup="filterIssues()">
+                </div>
+                <div class="col-md-4">
+                    <select id="statusFilter" class="form-select" onchange="filterIssues()">
+                        <option value="All">All Status</option>
+                        <option value="Pending">Pending</option>
+                        <option value="In Progress">In Progress</option>
+                        <option value="Resolved">Resolved</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <select id="categoryFilter" class="form-select" onchange="filterIssues()">
+                        <option value="All">All Categories</option>
+                        <option value="Infrastructure">Infrastructure</option>
+                        <option value="Cleanliness">Cleanliness</option>
+                        <option value="Safety">Safety</option>
+                        <option value="IT">IT</option>
+                        <option value="Transport">Transport</option>
+                        <option value="General">General</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Issues Table -->
+    <div class="card shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0" id="issuesTable">
+                    <thead class="table-light">
+                        <tr>
+                            <th>ID</th>
+                            <th>Student</th>
+                            <th>Category</th>
+                            <th>Priority</th>
+                            <th>Location</th>
+                            <th>Status</th>
+                            <th>Date Reported</th>
+                            <th>Update Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for issue in issues %}
+                        <tr data-status="{{ issue.status }}" data-category="{{ issue.category }}">
+                            <td>MFIX-{{ issue.id }}</td>
+                            <td>
+                                <div class="fw-semibold">{{ issue.student_name }}</div>
+                                <div class="text-muted small">{{ issue.student_id }}</div>
+                            </td>
+                            <td><span class="badge bg-info bg-opacity-10 text-info">{{ issue.category }}</span></td>
+                            <td>
+                                {% if issue.priority == 'High' %}
+                                    <span class="badge bg-danger">High</span>
+                                {% elif issue.priority == 'Medium' %}
+                                    <span class="badge bg-warning text-dark">Medium</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">Low</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ issue.location }}</td>
+                            <td>
+                                <span class="badge
+                                    {% if issue.status == 'Pending' %} bg-warning text-dark
+                                    {% elif issue.status == 'In Progress' %} bg-info text-dark
+                                    {% else %} bg-success {% endif %}">
+                                    {{ issue.status }}
+                                </span>
+                            </td>
+                            <td>{{ issue.date_reported.strftime('%Y-%m-%d') }}</td>
+                            <td>
+                                <select class="form-select status-select" data-id="{{ issue.id }}">
+                                    <option value="Pending" {% if issue.status=='Pending' %}selected{% endif %}>Pending</option>
+                                    <option value="In Progress" {% if issue.status=='In Progress' %}selected{% endif %}>In Progress</option>
+                                    <option value="Resolved" {% if issue.status=='Resolved' %}selected{% endif %}>Resolved</option>
+                                </select>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function filterIssues() {
+        let input = document.getElementById('searchInput').value.toLowerCase();
+        let statusFilter = document.getElementById('statusFilter').value;
+        let categoryFilter = document.getElementById('categoryFilter').value;
+
+        let rows = document.querySelectorAll('#issuesTable tbody tr');
+
+        rows.forEach(row => {
+            let student = row.querySelector('td:nth-child(2)').innerText.toLowerCase();
+            let status = row.getAttribute('data-status');
+            let category = row.getAttribute('data-category');
+
+            let show = true;
+
+            if (statusFilter !== 'All' && status !== statusFilter) show = false;
+            if (categoryFilter !== 'All' && category !== categoryFilter) show = false;
+            if (!student.includes(input)) show = false;
+
+            row.style.display = show ? '' : 'none';
+        });
+    }
+
+    // Update status via AJAX
+    document.querySelectorAll('.status-select').forEach(select => {
+        select.addEventListener('change', function() {
+            let issueId = this.getAttribute('data-id');
+            let status = this.value;
+
+            fetch('/update-status/' + issueId, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({status: status})
+            }).then(res => res.json()).then(data => {
+                if(data.success) {
+                    location.reload();
+                }
+            });
+        });
+    });
+</script>
+{% endblock %}

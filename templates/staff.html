@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+
+{% block title %}Staff Dashboard - MicroFix{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-5">
+    <h1 class="mb-4">Staff Dashboard</h1>
+
+    <!-- Statistics Cards -->
+    <div class="row g-4 mb-4">
+        <div class="col-md-3">
+            <div class="card stats-card shadow-sm border-0" style="border-left-color: #1f78ff !important;">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <p class="text-muted mb-1 small">Total Issues</p>
+                            <h3 class="mb-0 fw-bold">{{ stats.total }}</h3>
+                        </div>
+                        <i class="bi bi-clipboard-data text-primary" style="font-size: 2.5rem;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card stats-card shadow-sm border-0" style="border-left-color: #6c757d !important;">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <p class="text-muted mb-1 small">Pending</p>
+                            <h3 class="mb-0 fw-bold">{{ stats.pending }}</h3>
+                        </div>
+                        <i class="bi bi-clock text-secondary" style="font-size: 2.5rem;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card stats-card shadow-sm border-0" style="border-left-color: #ffc107 !important;">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <p class="text-muted mb-1 small">In Progress</p>
+                            <h3 class="mb-0 fw-bold">{{ stats.in_progress }}</h3>
+                        </div>
+                        <i class="bi bi-exclamation-circle text-warning" style="font-size: 2.5rem;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card stats-card shadow-sm border-0" style="border-left-color: #198754 !important;">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <p class="text-muted mb-1 small">Resolved</p>
+                            <h3 class="mb-0 fw-bold">{{ stats.resolved }}</h3>
+                        </div>
+                        <i class="bi bi-check-circle text-success" style="font-size: 2.5rem;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <input type="text" class="form-control" id="searchInput" placeholder="Search issues..." onkeyup="filterIssues()">
+                </div>
+                <div class="col-md-4">
+                    <select class="form-select" id="statusFilter" onchange="filterIssues()">
+                        <option value="All">All Status</option>
+                        <option value="Pending">Pending</option>
+                        <option value="In Progress">In Progress</option>
+                        <option value="Resolved">Resolved</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <select class="form-select" id="categoryFilter" onchange="filterIssues()">
+                        <option value="All">All Categories</option>
+                        <option value="Infrastructure">Infrastructure</option>
+                        <option value="Cleanliness">Cleanliness</option>
+                        <option value="Safety">Safety</option>
+                        <option value="IT">IT</option>
+                        <option value="Transport">Transport</option>
+                        <option value="General">General</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Issues Table -->
+    <div class="card shadow-sm border-0">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0" id="issuesTable">
+                    <thead class="table-light">
+                        <tr>
+                            <th>ID</th>
+                            <th>Student</th>
+                            <th>Category</th>
+                            <th>Department</th>
+                            <th>Priority</th>
+                            <th>Location</th>
+                            <th>Status</th>
+                            <th>Date</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for issue in issues %}
+                        <tr data-status="{{ issue.status }}" data-category="{{ issue.category }}">
+                            <td class="fw-semibold">MFIX-{{ issue.id }}</td>
+                            <td>
+                                <div class="small">
+                                    <div class="fw-semibold">{{ issue.student_name }}</div>
+                                    <div class="text-muted">{{ issue.student_id }}</div>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge bg-info bg-opacity-10 text-info">{{ issue.category }}</span>
+                            </td>
+                            <td class="small">{{ issue.department }}</td>
+                            <td>
+                                {% if issue.priority == 'High' %}
+                                    <span class="badge bg-danger">High</span>
+                                {% elif issue.priority == 'Medium' %}
+                                    <span class="badge bg-warning">Medium</span>
+                                {% else %}
+                                    <span class="badge bg-info">Low</span>
+                                {% endif %}
+                            </td>
+                            <td class="small">{{ issue.location }}</td>
+                            <td>
+                                {% if issue.status == 'Resolved' %}
+                                    <span class="badge bg-success">Resolved</span>
+                                {% elif issue.status == 'In Progress' %}
+                                    <span class="badge bg-warning">In Progress</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">Pending</span>
+                                {% endif %}
+                            </td>
+                            <td class="small">{{ issue.date_reported.strftime('%Y-%m-%d') }}</td>
+                            <td>
+                                <select class="form-select form-select-sm" onchange="updateStatus({ issueid }, this.value)">
+                                    <option value="Pending" {% if issue.status == 'Pending' %}selected{% endif %}>Pending</option>
+                                    <option value="In Progress" {% if issue.status == 'In Progress' %}selected{% endif %}>In Progress</option>
+                                    <option value="Resolved" {% if issue.status == 'Resolved' %}selected{% endif %}>Resolved</option>
+                                </select>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function updateStatus(issueId, newStatus) {
+    try {
+        const response = await fetch(`/update-status/${issueId}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ status: newStatus })
+        });
+
+        const result = await response.json();
+        
+        if (result.success) {
+            location.reload();
+        } else {
+            alert('Error updating status');
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        alert('Error updating status');
+    }
+}
+
+function filterIssues() {
+    const searchValue = document.getElementById('searchInput').value.toLowerCase();
+    const statusFilter = document.getElementById('statusFilter').value;
+    const categoryFilter = document.getElementById('categoryFilter').value;
+    
+    const table = document.getElementById('issuesTable');
+    const rows = table.getElementsByTagName('tbody')[0].getElementsByTagName('tr');
+    
+    for (let row of rows) {
+        const status = row.getAttribute('data-status');
+        const category = row.getAttribute('data-category');
+        const text = row.textContent.toLowerCase();
+        
+        const matchesSearch = text.includes(searchValue);
+        const matchesStatus = statusFilter === 'All' || status === statusFilter;
+        const matchesCategory = categoryFilter === 'All' || category === categoryFilter;
+        
+        if (matchesSearch && matchesStatus && matchesCategory) {
+            row.style.display = '';
+        } else {
+            row.style.display = 'none';
+        }
+    }
+}
+</script>
+{% endblock %}

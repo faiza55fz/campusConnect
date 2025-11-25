@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+
+{% block title %}Issue Submitted{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card shadow-sm p-4">
+                <h3 class="mb-3">Your Issue Has Been Submitted!</h3>
+                <p><strong>Tracking ID:</strong> {{ tracking_id }}</p>
+                <p><strong>Category:</strong> {{ category }}</p>
+                <p><strong>Department:</strong> {{ department }}</p>
+                <p><strong>Priority:</strong> {{ priority }}</p>
+
+                <h5 class="mt-4">Department Progress</h5>
+                <div class="progress" style="height: 25px;">
+                    <div class="progress-bar bg-warning" role="progressbar" style="width:{{ progress.pending }}%">
+                        Pending {{ progress.pending }}%
+                    </div>
+                    <div class="progress-bar bg-info" role="progressbar" style="width:{{ progress.in_progress }}%">
+                        In Progress {{ progress.in_progress }}%
+                    </div>
+                    <div class="progress-bar bg-success" role="progressbar" style="width:{{ progress.resolved }}%">
+                        Resolved {{ progress.resolved }}%
+                    </div>
+                </div>
+
+                <div class="mt-4">
+                    <input type="text" id="trackInput" class="form-control mb-2" placeholder="Enter Tracking ID to check live progress">
+                    <button class="btn btn-primary" onclick="liveTrack()">Track</button>
+                </div>
+
+                <div id="liveResult" class="mt-3"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function liveTrack() {
+    const trackingId = document.getElementById('trackInput').value.trim();
+    const liveResult = document.getElementById('liveResult');
+
+    if (!trackingId) {
+        liveResult.innerHTML = '<div class="alert alert-warning">Enter a Tracking ID</div>';
+        return;
+    }
+
+    try {
+        const response = await fetch(`/track-progress/${trackingId}`);
+        if (!response.ok) throw new Error('Network error');
+        const data = await response.json();
+
+        if (!data.success) {
+            liveResult.innerHTML = `<div class="alert alert-danger">${data.message}</div>`;
+            return;
+        }
+
+        liveResult.innerHTML = `
+            <div class="card p-3 bg-light">
+                <p><strong>Tracking ID:</strong> ${trackingId}</p>
+                <p><strong>Pending:</strong> ${data.pending}%</p>
+                <p><strong>In Progress:</strong> ${data.in_progress}%</p>
+                <p><strong>Resolved:</strong> ${data.resolved}%</p>
+                <div class="progress mt-2" style="height: 25px;">
+                    <div class="progress-bar bg-warning" role="progressbar" style="width:${data.pending}%">
+                        Pending ${data.pending}%
+                    </div>
+                    <div class="progress-bar bg-info" role="progressbar" style="width:${data.in_progress}%">
+                        In Progress ${data.in_progress}%
+                    </div>
+                    <div class="progress-bar bg-success" role="progressbar" style="width:${data.resolved}%">
+                        Resolved ${data.resolved}%
+                    </div>
+                </div>
+            </div>
+        `;
+    } catch (err) {
+        liveResult.innerHTML = '<div class="alert alert-danger">Error fetching progress</div>';
+    }
+}
+</script>
+{% endblock %}

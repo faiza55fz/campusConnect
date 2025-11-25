@@ -1,0 +1,84 @@
+x{% extends "base.html" %}
+
+{% block title %}CampusConnect{% endblock %}
+
+{% block content %}
+
+<!-- Hero Section -->
+<div class="bg-primary text-white text-center py-5">
+    <h1 class="display-4 fw-bold">CampusConnect</h1>
+    <p class="lead">Report campus issues and track their resolution easily!</p>
+
+    {% if session.get('college_name') %}
+    <p class="mb-3">Welcome to <strong>{{ session['college_name'] }}</strong> (ID: {{ session['college_id'] }})</p>
+    {% endif %}
+
+    <a href="{{ url_for('student_portal') }}" class="btn btn-light btn-lg m-2">Submit an Issue</a>
+    <a href="{{ url_for('staff_login') }}" class="btn btn-outline-light btn-lg m-2">Authority Login</a>
+</div>
+
+<!-- Track Issue Section -->
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <h4 class="card-title mb-3">Track Your Issue</h4>
+                    <p>Enter your tracking ID (e.g., CC-1) to check the status of your report.</p>
+                    <div class="input-group mb-3">
+                        <input type="text" id="trackingInput" class="form-control" placeholder="Enter Tracking ID (CC-1)">
+                        <button class="btn btn-primary" onclick="trackIssue()">Track</button>
+                    </div>
+                    <div id="trackingResult" class="mt-3"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function trackIssue() {
+    const trackingId = document.getElementById('trackingInput').value.trim();
+    const resultDiv = document.getElementById('trackingResult');
+
+    if (!trackingId) {
+        resultDiv.innerHTML = '<div class="alert alert-warning">Please enter a tracking ID.</div>';
+        return;
+    }
+
+    try {
+        const response = await fetch(`/track-progress/${trackingId}`);
+        if (!response.ok) throw new Error('Network response was not ok');
+        const data = await response.json();
+
+        if (!data.success) {
+            resultDiv.innerHTML = `<div class="alert alert-danger">${data.message}</div>`;
+            return;
+        }
+
+        resultDiv.innerHTML = `
+            <div class="card p-3 bg-light">
+                <p><strong>Tracking ID:</strong> ${trackingId}</p>
+                <div class="progress mt-2" style="height: 25px;">
+                    <div class="progress-bar bg-warning" role="progressbar" style="width:${data.pending}%">
+                        Pending ${data.pending}%
+                    </div>
+                    <div class="progress-bar bg-info" role="progressbar" style="width:${data.in_progress}%">
+                        In Progress ${data.in_progress}%
+                    </div>
+                    <div class="progress-bar bg-success" role="progressbar" style="width:${data.resolved}%">
+                        Resolved ${data.resolved}%
+                    </div>
+                </div>
+            </div>
+        `;
+    } catch (error) {
+        console.error(error);
+        resultDiv.innerHTML = '<div class="alert alert-danger">Error fetching issue. Please check the Tracking ID.</div>';
+    }
+}
+</script>
+{% endblock %}

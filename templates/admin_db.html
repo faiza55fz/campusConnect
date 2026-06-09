@@ -1,0 +1,100 @@
+<h1>Database View</h1>
+
+<h2>Issues</h2>
+<table border="1">
+<tr>
+    <th>ID</th>
+    <th>Name</th>
+    <th>Description</th>
+    <th>Category</th>
+    <th>Priority</th>
+    <th>Location</th>
+    <th>Status</th>
+</tr>
+
+{% for i in issues %}
+<tr>
+    <td>{{ i.id }}</td>
+    <td>{{ i.student_name }}</td>
+    <td>{{ i.description }}</td>
+    <td>{{ i.category }}</td>
+    <td>{{ i.priority }}</td>
+    <td>{{ i.location }}</td>
+    <td>{{ i.status }}</td>
+</tr>
+{% endfor %}
+</table>
+
+
+<h2>Staff</h2>
+<table border="1">
+<tr>
+    <th>ID</th>
+    <th>Username</th>
+    <th>Department</th>
+</tr>
+
+{% for s in staff %}
+<tr>
+    <td>{{ s.id }}</td>
+    <td>{{ s.username }}</td>
+    <td>{{ s.department }}</td>
+</tr>
+{% endfor %}
+</table>
+
+
+<!-- ✅ NEW: Department-wise tables -->
+
+<h2>Infrastructure Issues</h2>
+<table border="1">
+<tr>
+    <th>Student Name</th>
+    <th>Location</th>
+    <th>Status</th>
+</tr>
+
+{% for i in infra_issues %}
+<tr>
+    <td>{{ i.student_name }}</td>
+    <td>{{ i.location }}</td>
+    <td>{{ i.status }}</td>
+</tr>
+{% endfor %}
+</table>
+
+
+<h2>Cleaning Issues</h2>
+<table border="1">
+<tr>
+    <th>Student Name</th>
+    <th>Location</th>
+    <th>Status</th>
+</tr>
+
+{% for i in clean_issues %}
+<tr>
+    <td>{{ i.student_name }}</td>
+    <td>{{ i.location }}</td>
+    <td>{{ i.status }}</td>
+</tr>
+{% endfor %}
+</table>
+
+
+<h2>IT Issues</h2>
+<table border="1">
+<tr>
+    <th>Student Name</th>
+    <th>Location</th>
+    <th>Status</th>
+</tr>
+
+{% for i in it_issues %}
+<tr>
+    <td>{{ i.student_name }}</td>
+    <td>{{ i.location }}</td>
+    <td>{{ i.status }}</td>
+</tr>
+{% endfor %}
+</table>

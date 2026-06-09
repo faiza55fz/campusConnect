@@ -219,5 +219,25 @@ with app.app_context():
         db.session.add_all(sample_staff)
         db.session.commit()
 
+@app.route('/admin-db')
+def admin_db():
+    issues = Issue.query.all()
+    staff = Staff.query.all()
+
+    # ✅ ADD THESE LINES
+    infra_issues = Issue.query.filter_by(category='Infrastructure').all()
+    clean_issues = Issue.query.filter_by(category='Cleaning').all()
+    it_issues = Issue.query.filter_by(category='IT').all()
+
+    # ✅ UPDATE RETURN
+    return render_template(
+        "admin_db.html",
+        issues=issues,
+        staff=staff,
+        infra_issues=infra_issues,
+        clean_issues=clean_issues,
+        it_issues=it_issues
+    )
+
 if __name__ == '__main__':
     app.run(debug=True)

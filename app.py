@@ -1,14 +1,18 @@
-from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify
+from flask import Flask, render_template, request, redirect, url_for, flash, jsonify, g, make_response
 from flask_sqlalchemy import SQLAlchemy
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_migrate import Migrate
+from functools import wraps
+import jwt
 
 # ------------------- Initialize App -------------------
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'your-secret-key'
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///campusconnect.db'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+app.config['JWT_SECRET_KEY'] = 'replace-this-with-a-secure-random-secret'
+app.config['JWT_EXP_HOURS'] = 8
 
 # ------------------- Initialize DB -------------------
 db = SQLAlchemy(app)
@@ -36,6 +40,81 @@ class Staff(db.Model):
 
     def check_password(self, password):
         return check_password_hash(self.password_hash, password)
+
+
+class Student(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    student_name = db.Column(db.String(100), nullable=False)
+    student_id = db.Column(db.String(50), unique=True, nullable=False)
+    password_hash = db.Column(db.String(200), nullable=False)
+
+    def check_password(self, password):
+        return check_password_hash(self.password_hash, password)
+
+
+def create_access_token(subject_id, role, name, student_id=None, department=None):
+    payload = {
+        'sub': str(subject_id),
+        'role': role,
+        'name': name,
+        'student_id': student_id,
+        'department': department,
+        'iat': datetime.now(timezone.utc),
+        'exp': datetime.now(timezone.utc) + timedelta(hours=app.config['JWT_EXP_HOURS'])
+    }
+    return jwt.encode(payload, app.config['JWT_SECRET_KEY'], algorithm='HS256')
+
+
+def decode_access_token(token):
+    return jwt.decode(token, app.config['JWT_SECRET_KEY'], algorithms=['HS256'])
+
+
+def auth_required(role=None):
+    def decorator(f):
+        @wraps(f)
+        def wrapped(*args, **kwargs):
+            token = request.cookies.get('access_token')
+            if not token:
+                auth_header = request.headers.get('Authorization', '')
+                if auth_header.startswith('Bearer '):
+                    token = auth_header.split(' ', 1)[1]
+
+            if not token:
+                if request.path.startswith('/update-status'):
+                    return jsonify({'success': False, 'message': 'Unauthorized'}), 401
+                if role == 'student':
+                    return redirect(url_for('student_login'))
+                return redirect(url_for('admin_login'))
+
+            try:
+                payload = decode_access_token(token)
+            except jwt.ExpiredSignatureError:
+                if request.path.startswith('/update-status'):
+                    return jsonify({'success': False, 'message': 'Session expired'}), 401
+                flash('Session expired. Please login again.', 'warning')
+                if role == 'student':
+                    return redirect(url_for('student_login'))
+                return redirect(url_for('admin_login'))
+            except jwt.InvalidTokenError:
+                if request.path.startswith('/update-status'):
+                    return jsonify({'success': False, 'message': 'Invalid token'}), 401
+                flash('Invalid session. Please login again.', 'danger')
+                if role == 'student':
+                    return redirect(url_for('student_login'))
+                return redirect(url_for('admin_login'))
+
+            if role and payload.get('role') != role:
+                if request.path.startswith('/update-status'):
+                    return jsonify({'success': False, 'message': 'Forbidden'}), 403
+                flash('You are not authorized to access this page.', 'danger')
+                return redirect(url_for('index'))
+
+            g.user = payload
+            return f(*args, **kwargs)
+
+        return wrapped
+
+    return decorator
 
 # ------------------- AI Logic -------------------
 def categorize_issue(description):
@@ -77,64 +156,123 @@ def get_priority(description):
 # Landing page
 @app.route('/landing', methods=['GET', 'POST'])
 def landing():
-    if request.method == 'POST':
-        session['college_name'] = request.form['college_name']
-        session['college_id'] = request.form['college_id']
-        return redirect(url_for('index'))
-    return render_template('landing.html')
+    return redirect(url_for('index'))
 
 # Main index
 @app.route('/')
 def index():
-    if 'college_name' not in session or 'college_id' not in session:
-        return redirect(url_for('landing'))
     return render_template('index.html')
 
-@app.route('/student')
-def student_portal():
-    return render_template('student.html')
 
-@app.route('/staff-login', methods=['GET', 'POST'])
-def staff_login():
+@app.route('/student-login', methods=['GET', 'POST'])
+def student_login():
+    if request.method == 'POST':
+        student_id = request.form['student_id']
+        password = request.form['password']
+        student = Student.query.filter_by(student_id=student_id).first()
+
+        if student and student.check_password(password):
+            token = create_access_token(
+                subject_id=student.id,
+                role='student',
+                name=student.student_name,
+                student_id=student.student_id
+            )
+            response = make_response(redirect(url_for('student_portal')))
+            response.set_cookie(
+                'access_token',
+                token,
+                httponly=True,
+                samesite='Lax',
+                secure=False,
+                max_age=app.config['JWT_EXP_HOURS'] * 3600
+            )
+            return response
+
+        flash('Invalid student credentials', 'danger')
+
+    return render_template('student_login.html')
+
+@app.route('/student')
+@auth_required(role='student')
+def student_portal():
+    return render_template(
+        'student.html',
+        student_name=g.user.get('name'),
+        student_id=g.user.get('student_id')
+    )
+
+
+@app.route('/admin-login', methods=['GET', 'POST'])
+def admin_login():
     if request.method == 'POST':
         username = request.form['username']
         password = request.form['password']
         staff = Staff.query.filter_by(username=username).first()
+
         if staff and staff.check_password(password):
-            session['staff_id'] = staff.id
-            session['department'] = staff.department
-            session['username'] = staff.username
-            return redirect(url_for('staff_portal'))
-        else:
-            flash('Invalid credentials', 'danger')
-    return render_template('staff_login.html')
+            token = create_access_token(
+                subject_id=staff.id,
+                role='admin',
+                name=staff.username,
+                department=staff.department
+            )
+            response = make_response(redirect(url_for('admin_portal')))
+            response.set_cookie(
+                'access_token',
+                token,
+                httponly=True,
+                samesite='Lax',
+                secure=False,
+                max_age=app.config['JWT_EXP_HOURS'] * 3600
+            )
+            return response
+
+        flash('Invalid admin credentials', 'danger')
+
+    return render_template('admin_login.html')
+
+
+@app.route('/staff-login', methods=['GET', 'POST'])
+def staff_login_redirect():
+    return redirect(url_for('admin_login'))
+
+
+@app.route('/logout')
+def logout():
+    response = make_response(redirect(url_for('index')))
+    response.delete_cookie('access_token')
+    return response
+
 
 @app.route('/staff-logout')
-def staff_logout():
-    session.clear()
-    return redirect(url_for('index'))
+def staff_logout_redirect():
+    return redirect(url_for('logout'))
 
-@app.route('/staff')
-def staff_portal():
-    if 'staff_id' not in session:
-        flash('Please login first', 'warning')
-        return redirect(url_for('staff_login'))
 
-    dept = session['department']
-    issues = Issue.query.filter_by(department=dept).order_by(Issue.date_reported.desc()).all()
+@app.route('/admin')
+@auth_required(role='admin')
+def admin_portal():
+    issues = Issue.query.order_by(Issue.date_reported.desc()).all()
     stats = {
         'total': len(issues),
-        'pending': sum(1 for i in issues if i.status=='Pending'),
-        'in_progress': sum(1 for i in issues if i.status=='In Progress'),
-        'resolved': sum(1 for i in issues if i.status=='Resolved')
+        'pending': sum(1 for i in issues if i.status == 'Pending'),
+        'in_progress': sum(1 for i in issues if i.status == 'In Progress'),
+        'resolved': sum(1 for i in issues if i.status == 'Resolved')
     }
     return render_template('staff_dashboard.html', issues=issues, stats=stats)
 
+
+@app.route('/staff')
+def staff_portal_redirect():
+    return redirect(url_for('admin_portal'))
+
 # Submit Issue
 @app.route('/submit-issue', methods=['POST'])
+@auth_required(role='student')
 def submit_issue():
-    student_name = request.form['student_name']
-    student_id = request.form['student_id']
+    student_name = g.user.get('name')
+    student_id = g.user.get('student_id')
     description = request.form['description']
     location = request.form['location']
 
@@ -198,6 +336,7 @@ def track_progress(tracking_id):
 
 # Update Issue Status
 @app.route('/update-status/<int:issue_id>', methods=['POST'])
+@auth_required(role='admin')
 def update_status(issue_id):
     issue = Issue.query.get(issue_id)
     if issue:
@@ -219,7 +358,16 @@ with app.app_context():
         db.session.add_all(sample_staff)
         db.session.commit()
 
+    if Student.query.count() == 0:
+        sample_students = [
+            Student(student_name='Aisha Khan', student_id='STU1001', password_hash=generate_password_hash('1234')),
+            Student(student_name='Rohan Patel', student_id='STU1002', password_hash=generate_password_hash('1234'))
+        ]
+        db.session.add_all(sample_students)
+        db.session.commit()
+
 @app.route('/admin-db')
+@auth_required(role='admin')
 def admin_db():
     issues = Issue.query.all()
     staff = Staff.query.all()

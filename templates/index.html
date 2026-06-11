@@ -1,4 +1,4 @@
-x{% extends "base.html" %}
+{% extends "base.html" %}
 
 {% block title %}CampusConnect{% endblock %}
 
@@ -7,14 +7,11 @@ x{% extends "base.html" %}
 <!-- Hero Section -->
 <div class="bg-primary text-white text-center py-5">
     <h1 class="display-4 fw-bold">CampusConnect</h1>
-    <p class="lead">Report campus issues and track their resolution easily!</p>
-
-    {% if session.get('college_name') %}
-    <p class="mb-3">Welcome to <strong>{{ session['college_name'] }}</strong> (ID: {{ session['college_id'] }})</p>
-    {% endif %}
-
-    <a href="{{ url_for('student_portal') }}" class="btn btn-light btn-lg m-2">Submit an Issue</a>
-    <a href="{{ url_for('staff_login') }}" class="btn btn-outline-light btn-lg m-2">Authority Login</a>
+    <p class="lead">Choose your portal to continue.</p>
+    <div class="d-flex flex-wrap justify-content-center gap-3 mt-4">
+        <a href="{{ url_for('student_login') }}" class="btn btn-light btn-lg px-4">Student Login</a>
+        <a href="{{ url_for('admin_login') }}" class="btn btn-outline-light btn-lg px-4">Admin Login</a>
+    </div>
 </div>
 
 <!-- Track Issue Section -->

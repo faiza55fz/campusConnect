@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}Student Login - CampusConnect{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-5">
+    <div class="col-md-5">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h3 class="card-title text-center mb-4">Student Login</h3>
+                <form method="POST" action="{{ url_for('student_login') }}">
+                    <div class="mb-3">
+                        <label for="student_id" class="form-label">Student ID</label>
+                        <input type="text" class="form-control" id="student_id" name="student_id" placeholder="Enter student ID" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="password" class="form-label">Password</label>
+                        <input type="password" class="form-control" id="password" name="password" placeholder="Enter password" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Login</button>
+                </form>
+                <p class="text-muted small mt-3 mb-0">
+                    Demo credentials: STU1001 / 1234 or STU1002 / 1234
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
